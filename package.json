@@ -1,0 +1,25 @@
+{
+  "name": "vault-mcp-server",
+  "version": "1.0.0",
+  "description": "Enzyme Finance vault MCP server — on-chain analytics with Open Emergence architecture",
+  "type": "module",
+  "bin": {
+    "vault-mcp": "./build/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node build/index.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "license": "MIT"
+}
