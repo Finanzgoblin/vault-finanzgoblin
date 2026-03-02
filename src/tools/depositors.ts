@@ -574,7 +574,9 @@ Optionally filter to a single depositor address for focused analysis.`,
         }
 
         // Aggregate stats: include depositors with investment cost basis (exclude pure fee recipients and unknown)
-        const allActive = pnls.filter((p) => p.currentShares > 0n);
+        // Dust threshold: 0.001 shares (1e15 wei) — filters out rounding remnants from transfers
+        const DUST_THRESHOLD = 10n ** 15n;
+        const allActive = pnls.filter((p) => p.currentShares > DUST_THRESHOLD);
         const withCostBasis = allActive.filter((p) =>
           p.costBasis.method !== "unknown" && p.costBasis.method !== "fee_recipient" && p.totalInvested > 0n
         );
