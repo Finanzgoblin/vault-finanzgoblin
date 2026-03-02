@@ -11,6 +11,7 @@ import { register as registerDepositors } from "./tools/depositors.js";
 import { register as registerActivity } from "./tools/activity.js";
 import { register as registerPerformance } from "./tools/performance.js";
 import { register as registerDashboard } from "./tools/dashboard.js";
+import { register as registerExternalPositions } from "./tools/external-positions.js";
 
 const server = new McpServer({
   name: "enzyme-vault",
@@ -26,6 +27,7 @@ registerDepositors(server);
 registerActivity(server);
 registerPerformance(server);
 registerDashboard(server);
+registerExternalPositions(server);
 
 // ── MCP Resource: Vault Overview ────────────────────────────────────────────
 
@@ -64,6 +66,7 @@ Available tools:
   get_protocol_context     — Enzyme vault mechanics (call first if unfamiliar)
   get_vault_details        — Live vault state (GAV, share price, assets)
   get_vault_portfolio      — Holdings with USD values
+  get_external_positions   — External DeFi positions (vlCVX, Aave, Uniswap V3)
   get_vault_depositors     — All depositors with positions
   analyze_depositor_profit — P&L per depositor (three framings)
   get_vault_activities     — Deposit/redeem/transfer history

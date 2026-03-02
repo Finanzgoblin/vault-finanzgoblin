@@ -9,10 +9,11 @@ import {
   fetchShareBalance,
   fetchCurrentBlock,
   fetchBlockTimestamp,
+  fetchExternalPositions,
   bigintToFloat,
 } from "../api.js";
 import { BLOCKS_PER_DAY, VAULT_CREATION_BLOCK, ZERO_ADDRESS } from "../config.js";
-import type { VaultActivity, TrackedAsset } from "../types.js";
+import type { VaultActivity, TrackedAsset, ExternalPosition } from "../types.js";
 import { formatYouTubeDashboard, formatActivity, nextSteps } from "../formatters.js";
 import { buildCostBasisMap, detectFeeRecipients } from "./depositors.js";
 
@@ -42,7 +43,7 @@ Note: this makes multiple parallel RPC calls and may take 10-20 seconds.`,
         );
 
         // Phase 1: Parallel fetch everything
-        const [state, denomInfo, assets, allTransfers, recentTransfers, sharesBought] =
+        const [state, denomInfo, assets, allTransfers, recentTransfers, sharesBought, extPositions] =
           await Promise.all([
             fetchVaultState(),
             fetchDenominationAssetInfo(),
@@ -50,6 +51,7 @@ Note: this makes multiple parallel RPC calls and may take 10-20 seconds.`,
             fetchShareTransfers(),
             fetchShareTransfers(recentFromBlock),
             fetchSharesBoughtEvents(),
+            fetchExternalPositions(),
           ]);
 
         // Phase 2: Prices
@@ -64,8 +66,27 @@ Note: this makes multiple parallel RPC calls and may take 10-20 seconds.`,
           }
         }
 
+        // Merge tracked assets and external position assets into unified top holdings
+        const allHoldings: TrackedAsset[] = [
+          ...assets,
+          // Convert external position assets into TrackedAsset shape for unified ranking
+          ...extPositions.flatMap((pos) =>
+            pos.managedAssets
+              .filter((a) => a.amount > 0n)
+              .map((a) => ({
+                address: a.address,
+                name: `${a.name} (${pos.typeName})`,
+                symbol: a.symbol,
+                decimals: a.decimals,
+                balance: a.amount,
+                priceUsd: a.priceUsd,
+                valueUsd: a.valueUsd,
+              }))
+          ),
+        ];
+
         // Sort by value for top holdings
-        const topHoldings = [...assets]
+        const topHoldings = allHoldings
           .filter((a) => a.valueUsd != null && a.valueUsd > 0)
           .sort((a, b) => (b.valueUsd ?? 0) - (a.valueUsd ?? 0))
           .slice(0, 5);
@@ -182,7 +203,8 @@ Note: this makes multiple parallel RPC calls and may take 10-20 seconds.`,
           depositorHealth,
           recentActivity,
           totalMints,
-          totalBurns
+          totalBurns,
+          extPositions
         );
 
         const text = [
@@ -192,7 +214,8 @@ Note: this makes multiple parallel RPC calls and may take 10-20 seconds.`,
             topHoldings,
             depositorHealth,
             recentActivity,
-            talkingPoints
+            talkingPoints,
+            extPositions
           ),
           "",
           nextSteps("get_youtube_dashboard"),
@@ -222,7 +245,8 @@ function generateTalkingPoints(
   depositorHealth: { total: number; active: number; inProfit: number; profitRatio: number },
   recentActivity: VaultActivity[],
   totalDeposits: number,
-  totalRedemptions: number
+  totalRedemptions: number,
+  extPositions: ExternalPosition[] = []
 ): string[] {
   const points: string[] = [];
 
@@ -254,6 +278,24 @@ function generateTalkingPoints(
   } else if (state.trackedAssetCount <= 3) {
     points.push(
       `Concentrated portfolio with just ${state.trackedAssetCount} assets — focused conviction strategy`
+    );
+  }
+
+  // External positions
+  const convexPos = extPositions.find((p) => p.typeName.includes("Convex"));
+  if (convexPos && convexPos.totalValueUsd > 0) {
+    const gavUsd = denomInfo.priceUsd != null
+      ? bigintToFloat(state.gav, denomInfo.decimals) * denomInfo.priceUsd
+      : null;
+    const extPct = gavUsd && gavUsd > 0
+      ? ((convexPos.totalValueUsd / gavUsd) * 100).toFixed(0)
+      : "?";
+    const cvxAsset = convexPos.managedAssets[0];
+    const cvxAmount = cvxAsset
+      ? bigintToFloat(cvxAsset.amount, cvxAsset.decimals).toLocaleString("en-US", { maximumFractionDigits: 0 })
+      : "?";
+    points.push(
+      `vlCVX position: ${cvxAmount} CVX locked (~${extPct}% of AUM) — earning bribe revenue via Curve governance`
     );
   }
 

@@ -8,6 +8,7 @@ import type {
   CostBasisInfo,
   ProfitAnalysisSummary,
   VaultActivity,
+  ExternalPosition,
 } from "./types.js";
 import { bigintToFloat } from "./api.js";
 
@@ -403,7 +404,8 @@ export function formatYouTubeDashboard(
   topHoldings: TrackedAsset[],
   depositorHealth: { total: number; active: number; inProfit: number; profitRatio: number },
   recentActivity: VaultActivity[],
-  talkingPoints: string[]
+  talkingPoints: string[],
+  extPositions: ExternalPosition[] = []
 ): string {
   const denomDecimals = denomInfo.decimals;
   const gav = bigintToFloat(state.gav, denomDecimals);
@@ -421,6 +423,7 @@ export function formatYouTubeDashboard(
     `  Share Price: ${sharePrice.toFixed(6)} ${denomInfo.symbol}${sharePriceUsd != null ? ` (${formatUsd(sharePriceUsd)})` : ""}`,
     `  Total Shares: ${bigintToFloat(state.totalSupply, 18).toFixed(4)}`,
     `  Tracked Assets: ${state.trackedAssetCount}`,
+    `  External Positions: ${extPositions.length} (${extPositions.filter(p => p.managedAssets.length > 0).map(p => p.typeName).join(", ") || "none active"})`,
     ``,
     `👥 DEPOSITOR HEALTH`,
     `  Total depositors (ever): ${depositorHealth.total}`,
@@ -502,9 +505,9 @@ export function nextSteps(toolName: string): string {
       "get_youtube_dashboard — single-call showcase summary",
     ],
     get_vault_portfolio: [
+      "get_external_positions — external DeFi positions (vlCVX, Aave, Uniswap V3)",
       "get_vault_activities — see recent trades that shaped this portfolio",
       "analyze_depositor_profit — are depositors making money?",
-      "get_vault_details — live vault metrics",
     ],
     get_vault_depositors: [
       "analyze_depositor_profit — full P&L for each depositor (three framings)",
@@ -527,9 +530,9 @@ export function nextSteps(toolName: string): string {
       "get_vault_details — latest vault state",
     ],
     get_youtube_dashboard: [
-      "get_vault_portfolio — drill into holdings",
+      "get_vault_portfolio — drill into tracked ERC-20 holdings",
+      "get_external_positions — external DeFi positions (vlCVX, Aave, etc.)",
       "analyze_depositor_profit — deep dive on depositor health",
-      "get_vault_activities — activity details",
     ],
   };
 

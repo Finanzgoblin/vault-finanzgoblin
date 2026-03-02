@@ -213,6 +213,34 @@ export interface DashboardData {
   talkingPoints: string[];
 }
 
+// ── External Positions ──────────────────────────────────────────────────────
+
+export interface ExternalPositionAsset {
+  address: string;
+  name: string;
+  symbol: string;
+  decimals: number;
+  amount: bigint;
+  priceUsd: number | null;
+  valueUsd: number | null;
+}
+
+export interface ExternalPosition {
+  address: string;
+  typeId: number;
+  typeName: string;
+  managedAssets: ExternalPositionAsset[];
+  totalValueUsd: number;
+}
+
+export interface ExternalPositionsSnapshot {
+  vaultAddress: string;
+  timestamp: number;
+  positions: ExternalPosition[];
+  totalValueUsd: number;
+  unpricedAssets: string[];
+}
+
 // ── Raw RPC Types ───────────────────────────────────────────────────────────
 
 export interface RawEventLog {
