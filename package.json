@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "js-sha3": "^0.9.3",
     "typescript": "^5.7.0"
   },
   "license": "MIT"

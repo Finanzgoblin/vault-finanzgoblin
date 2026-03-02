@@ -51,7 +51,7 @@ Set `ETH_RPC_URL` to use your own Ethereum RPC endpoint. Defaults to `ethereum-r
 
 ## Tools
 
-8 tools across 4 Open Emergence layers:
+9 tools across 4 Open Emergence layers:
 
 ### Layer 1 — Protocol Context
 
@@ -64,7 +64,8 @@ Set `ETH_RPC_URL` to use your own Ethereum RPC endpoint. Defaults to `ethereum-r
 | Tool | Description |
 |------|-------------|
 | `get_vault_details` | Live vault state — GAV, share price, total shares, denomination asset, owner |
-| `get_vault_portfolio` | Current holdings with per-asset USD values via DefiLlama |
+| `get_vault_portfolio` | Current tracked ERC-20 holdings with per-asset USD values via DefiLlama |
+| `get_external_positions` | External DeFi positions — vlCVX (Convex voting), Aave, Uniswap V3 LP. Reads `getActiveExternalPositions()` + `getManagedAssets()` per position |
 | `get_vault_depositors` | All depositors with current share balances and ownership % |
 | `get_vault_activities` | Deposit/redemption/transfer history (configurable lookback, default 30 days) |
 | `get_vault_performance` | Historical share price, returns since inception, max drawdown |
@@ -141,6 +142,7 @@ src/
     activity.ts     — get_vault_activities
     performance.ts  — get_vault_performance
     dashboard.ts    — get_youtube_dashboard
+    external-positions.ts — get_external_positions
 ```
 
 ## License

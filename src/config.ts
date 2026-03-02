@@ -42,7 +42,29 @@ export const SELECTORS = {
   calcGav: "0x56cff99f",
   calcGrossShareValue: "0xda72503c",
   getDenominationAsset: "0xe269c3d6",
+
+  // VaultProxy — External Positions
+  getActiveExternalPositions: "0xb8b7f147",
+
+  // External Position contracts
+  getManagedAssets: "0x80daddb8",
+  getExternalPositionType: "0x12bc0a44",
 } as const;
+
+// ── Enzyme External Position Type IDs ────────────────────────────────────────
+export const EXTERNAL_POSITION_TYPES: Record<number, string> = {
+  0: "CompoundDebt",
+  1: "UniswapV3Liquidity",
+  2: "AaveV2Debt",
+  3: "AaveV3Debt",
+  4: "ConvexVotingPosition",
+  5: "TheGraphDelegation",
+  6: "MapleLiquidity",
+  7: "LidoStaking",
+  8: "KilnStaking",
+  9: "ArbitraryLoan",
+  10: "ConvexVotingV2",
+};
 
 // ── Event Topics (full keccak256 hashes) ────────────────────────────────────
 export const EVENT_TOPICS = {

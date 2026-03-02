@@ -12,6 +12,7 @@ import {
   ENZYME_SUBGRAPH_URL,
   ZERO_ADDRESS,
   FALLBACK_RPC_URLS,
+  EXTERNAL_POSITION_TYPES,
   resolveRpcUrl,
 } from "./config.js";
 import type {
@@ -22,6 +23,8 @@ import type {
   ShareTransfer,
   SharesBoughtEvent,
   CacheEntry,
+  ExternalPosition,
+  ExternalPositionAsset,
 } from "./types.js";
 
 // ── Retry Logic ─────────────────────────────────────────────────────────────
@@ -616,6 +619,107 @@ export async function querySubgraph<T>(query: string): Promise<T> {
     throw new Error("Subgraph returned no data");
   }
   return result.data;
+}
+
+// ── Public API: External Positions ───────────────────────────────────────────
+
+export async function fetchExternalPositions(): Promise<ExternalPosition[]> {
+  // 1. Get active external position addresses from VaultProxy
+  const positionsHex = await ethCall(VAULT_PROXY, SELECTORS.getActiveExternalPositions);
+  const positionAddresses = decodeAddressArray(positionsHex);
+
+  if (positionAddresses.length === 0) return [];
+
+  // 2. For each position, fetch type and managed assets in parallel
+  const positions = await Promise.all(
+    positionAddresses.map(async (posAddr): Promise<ExternalPosition> => {
+      const [typeHex, managedHex] = await Promise.all([
+        ethCall(posAddr, SELECTORS.getExternalPositionType),
+        ethCall(posAddr, SELECTORS.getManagedAssets),
+      ]);
+
+      const typeId = Number(wordToUint256(readWord(typeHex, 0)));
+      const typeName = EXTERNAL_POSITION_TYPES[typeId] ?? `Unknown(${typeId})`;
+
+      // Decode getManagedAssets() → (address[] assets_, uint256[] amounts_)
+      const { assets: assetAddrs, amounts } = decodeTwoArrays(managedHex);
+
+      // 3. Fetch token details for each managed asset
+      const managedAssets: ExternalPositionAsset[] = await Promise.all(
+        assetAddrs.map(async (assetAddr, i): Promise<ExternalPositionAsset> => {
+          const details = await fetchAssetDetails(assetAddr).catch(() => ({
+            name: "Unknown",
+            symbol: "???",
+            decimals: 18,
+            balance: 0n, // not used here
+          }));
+          return {
+            address: assetAddr.toLowerCase(),
+            name: details.name,
+            symbol: details.symbol,
+            decimals: details.decimals,
+            amount: amounts[i] ?? 0n,
+            priceUsd: null,
+            valueUsd: null,
+          };
+        })
+      );
+
+      return {
+        address: posAddr.toLowerCase(),
+        typeId,
+        typeName,
+        managedAssets,
+        totalValueUsd: 0,
+      };
+    })
+  );
+
+  // 4. Fetch USD prices for all managed assets
+  const allAssetAddrs = positions.flatMap((p) =>
+    p.managedAssets.map((a) => a.address)
+  );
+  if (allAssetAddrs.length > 0) {
+    const prices = await fetchTokenPrices(allAssetAddrs);
+    for (const pos of positions) {
+      let posTotal = 0;
+      for (const asset of pos.managedAssets) {
+        const price = prices.get(asset.address);
+        if (price != null) {
+          asset.priceUsd = price;
+          asset.valueUsd = bigintToFloat(asset.amount, asset.decimals) * price;
+          posTotal += asset.valueUsd;
+        }
+      }
+      pos.totalValueUsd = posTotal;
+    }
+  }
+
+  return positions;
+}
+
+// Decode ABI return of (address[], uint256[]) — two dynamic arrays
+function decodeTwoArrays(hex: string): { assets: string[]; amounts: bigint[] } {
+  if (!hex || hex === "0x" || hex.length < 130) return { assets: [], amounts: [] };
+
+  const assetsOffset = Number(wordToUint256(readWord(hex, 0))); // bytes
+  const amountsOffset = Number(wordToUint256(readWord(hex, 1))); // bytes
+
+  const assetsLenWord = assetsOffset / 32;
+  const assetsCount = Number(wordToUint256(readWord(hex, assetsLenWord)));
+  const assets: string[] = [];
+  for (let i = 0; i < assetsCount; i++) {
+    assets.push(wordToAddress(readWord(hex, assetsLenWord + 1 + i)));
+  }
+
+  const amountsLenWord = amountsOffset / 32;
+  const amountsCount = Number(wordToUint256(readWord(hex, amountsLenWord)));
+  const amounts: bigint[] = [];
+  for (let i = 0; i < amountsCount; i++) {
+    amounts.push(wordToUint256(readWord(hex, amountsLenWord + 1 + i)));
+  }
+
+  return { assets, amounts };
 }
 
 // ── Public API: BigInt Formatting Helpers ────────────────────────────────────
