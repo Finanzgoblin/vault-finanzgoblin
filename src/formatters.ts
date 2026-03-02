@@ -252,8 +252,10 @@ export function formatProfitAnalysis(summary: ProfitAnalysisSummary, denomSymbol
     ``,
   ];
 
+  // Dust threshold: 0.001 shares (1e15 wei) — filters out rounding remnants from transfers
+  const DUST_THRESHOLD = 10n ** 15n;
   const sorted = [...summary.depositorPnLs]
-    .filter((d) => d.currentShares > 0n)
+    .filter((d) => d.currentShares > DUST_THRESHOLD)
     .sort((a, b) => b.comprehensivePnlPct - a.comprehensivePnlPct);
 
   for (const pnl of sorted) {
